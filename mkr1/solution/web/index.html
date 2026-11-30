@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-тренажер до тестів</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e3e6eb; --acc:#3559e0;
+          --ok:#1f8a4c; --okbg:#e8f6ee; --bad:#c0392b; --badbg:#fdecea; --warn:#9a6700; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 24px; display:flex; align-items:center; gap:16px; }
+  header h1 { font-size:18px; margin:0; }
+  header .model { margin-left:auto; color:var(--mute); font-size:13px; }
+  nav button { background:none; border:0; padding:6px 10px; color:var(--mute); cursor:pointer; font-size:14px; border-radius:6px; }
+  nav button.on { color:var(--acc); background:#eef2fd; }
+  main { max-width:860px; margin:24px auto; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 24px; margin-bottom:16px; }
+  label { display:block; font-size:13px; color:var(--mute); margin:12px 0 4px; }
+  select, input[type=text], input[type=number] { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; background:#fff; }
+  .row { display:flex; gap:16px; flex-wrap:wrap; } .row > div { flex:1; min-width:160px; }
+  .chips label { display:inline-flex; gap:6px; align-items:center; margin:4px 12px 0 0; color:var(--ink); font-size:14px; }
+  .btn { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:10px 18px; font:inherit; font-weight:600; cursor:pointer; }
+  .btn:disabled { opacity:.5; cursor:default; } .btn.ghost { background:none; color:var(--acc); border:1px solid var(--line); }
+  .muted { color:var(--mute); font-size:13px; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; color:var(--mute); font-size:13px; margin-bottom:8px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-bottom:16px; }
+  .bar > i { display:block; height:100%; background:var(--acc); transition:width .3s; }
+  .q { font-size:17px; font-weight:600; margin:4px 0 14px; white-space:pre-wrap; }
+  .tag { display:inline-block; font-size:12px; color:var(--acc); background:#eef2fd; border-radius:10px; padding:1px 8px; }
+  .opt { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; cursor:pointer; }
+  .opt:hover { border-color:#c5cbe0; } .opt input { margin-top:4px; }
+  .opt.good { border-color:var(--ok); background:var(--okbg); } .opt.bad { border-color:var(--bad); background:var(--badbg); }
+  .match { display:grid; grid-template-columns:1fr 1.4fr; gap:8px 12px; align-items:center; }
+  .fb { border-radius:8px; padding:12px 14px; margin-top:14px; }
+  .fb.good { background:var(--okbg); } .fb.bad { background:var(--badbg); } .fb.part { background:#fff6e0; }
+  blockquote { margin:8px 0 0; padding:6px 12px; border-left:3px solid var(--line); color:#3d4554; font-size:14px; background:#fafbfc; }
+  .actions { display:flex; gap:10px; margin-top:16px; align-items:center; }
+  .flag { margin-left:auto; background:none; border:0; color:var(--mute); cursor:pointer; font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td, th { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; }
+  .big { font-size:40px; font-weight:700; } .err { color:var(--bad); white-space:pre-wrap; }
+  .spinner { display:inline-block; width:16px; height:16px; border:2px solid #fff; border-right-color:transparent; border-radius:50%; animation:s 0.8s linear infinite; vertical-align:-3px; margin-right:6px; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  svg text { font:11px system-ui; fill:var(--mute); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📚 AI-тренажер до тестів</h1>
+  <nav><button id="tabTrain" class="on">Тренування</button><button id="tabProg">Прогрес</button></nav>
+  <span class="model" id="model"></span>
+</header>
+<main>
+  <!-- Налаштування -->
+  <section id="setup" class="card">
+    <label>Матеріал (файли з папки <code>solution/materials</code>)</label>
+    <select id="material"></select>
+    <div class="row">
+      <div><label>Кількість питань</label><input id="n" type="number" min="3" max="25" value="10"></div>
+      <div><label>Сторінки / слайди (необов'язково)</label><input id="pages" type="text" placeholder="напр. 5-20, 31"></div>
+    </div>
+    <label>Типи питань</label>
+    <div class="chips">
+      <label><input type="checkbox" value="single" checked> одна відповідь</label>
+      <label><input type="checkbox" value="multi" checked> кілька відповідей</label>
+      <label><input type="checkbox" value="truefalse" checked> правда / неправда</label>
+      <label><input type="checkbox" value="match"> відповідність</label>
+    </div>
+    <div class="chips"><label><input type="checkbox" id="focus" checked> більше питань зі слабких тем (за минулими сесіями)</label></div>
+    <div class="actions"><button class="btn" id="go">Згенерувати тест</button><span class="muted" id="hint"></span></div>
+    <div class="err" id="err"></div>
+  </section>
+
+  <!-- Питання -->
+  <section id="quiz" class="card hidden">
+    <div class="topbar"><span id="counter"></span><span id="score"></span></div>
+    <div class="bar"><i id="barfill"></i></div>
+    <span class="tag" id="topic"></span>
+    <div class="q" id="qtext"></div>
+    <div id="opts"></div>
+    <div id="feedback"></div>
+    <div class="actions">
+      <button class="btn" id="answer">Відповісти</button>
+      <button class="btn hidden" id="next">Далі →</button>
+      <button class="flag" id="flag" title="Позначити, якщо питання хибне чи неоднозначне">🚩 питання некоректне</button>
+    </div>
+  </section>
+
+  <!-- Підсумок -->
+  <section id="summary" class="card hidden"></section>
+
+  <!-- Прогрес -->
+  <section id="progress" class="card hidden"></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const api = async (url, body) => {
+  const r = await fetch(url, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.statusText); return j;
+};
+let S = null; // поточна сесія
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function init() {
+  const m = await api('/api/materials');
+  $('#model').textContent = `модель: ${m.provider === 'demo' ? 'демо-режим (без ключа)' : m.model}` + (m.provider==='gemini' && !m.has_key ? ' — ⚠ немає ключа в .env' : '');
+  $('#material').innerHTML = m.materials.length ? m.materials.map(x => `<option value="${esc(x.id)}">${esc(x.id)} · ${x.kind.toUpperCase()} · ${x.kb} КБ</option>`).join('')
+    : '<option value="">— покладіть лекції в solution/materials і оновіть сторінку —</option>';
+}
+
+$('#go').onclick = async () => {
+  const types = [...document.querySelectorAll('.chips input[value]:checked')].map(x => x.value);
+  if (!$('#material').value) return;
+  $('#err').textContent = ''; $('#go').disabled = true;
+  $('#go').innerHTML = '<span class="spinner"></span>Генерую питання…'; $('#hint').textContent = 'зазвичай до 1–2 хв (модель читає всю лекцію)';
+  try {
+    const r = await api('/api/quiz', {material:$('#material').value, n:+$('#n').value, pages:$('#pages').value, types, focus_weak:$('#focus').checked});
+    S = {...r, i:0, got:0, answered:0, t0:Date.now(), tq:Date.now()};
+    setView('#quiz');
+    $('#hint').textContent = '';
+    show();
+  } catch (e) { $('#err').textContent = 'Помилка: ' + e.message; }
+  $('#go').disabled = false; $('#go').textContent = 'Згенерувати тест';
+};
+
+function show() {
+  const q = S.questions[S.i];
+  $('#counter').textContent = `Питання ${S.i + 1} з ${S.questions.length}` + (S.weak_topics.length ? ` · фокус на слабких темах` : '');
+  $('#score').textContent = `бал: ${S.got.toFixed(1)} / ${S.answered}`;
+  $('#barfill').style.width = (100 * S.i / S.questions.length) + '%';
+  $('#topic').textContent = q.topic; $('#qtext').textContent = q.question;
+  $('#feedback').innerHTML = ''; $('#answer').classList.remove('hidden'); $('#next').classList.add('hidden');
+  $('#flag').textContent = '🚩 питання некоректне'; $('#flag').disabled = false;
+  if (q.type === 'match') {
+    $('#opts').innerHTML = '<div class="match">' + q.left.map((l, i) =>
+      `<div>${esc(l)}</div><select data-i="${i}"><option value="">—</option>${q.right.map((r, j) => `<option value="${j}">${esc(r)}</option>`).join('')}</select>`).join('') + '</div>';
+  } else {
+    const t = q.type === 'multi' ? 'checkbox' : 'radio';
+    $('#opts').innerHTML = (q.type === 'multi' ? '<div class="muted">Оберіть усі правильні</div>' : '') +
+      q.options.map((o, i) => `<label class="opt"><input type="${t}" name="o" value="${i}"><span>${esc(o)}</span></label>`).join('');
+  }
+  S.tq = Date.now();
+}
+
+$('#answer').onclick = async () => {
+  const q = S.questions[S.i];
+  const ans = q.type === 'match' ? [...document.querySelectorAll('#opts select')].map(s => s.value === '' ? null : +s.value)
+    : [...document.querySelectorAll('#opts input:checked')].map(x => +x.value);
+  if (q.type !== 'match' && !ans.length) return;
+  const r = await api('/api/answer', {session:S.session, qid:q.id, answer:ans, seconds:Math.round((Date.now() - S.tq) / 1000)});
+  S.got += r.score; S.answered++;
+  if (q.type === 'match') {
+    document.querySelectorAll('#opts select').forEach((s, i) => s.style.borderColor = (+s.value === r.correct[i] && s.value !== '') ? 'var(--ok)' : 'var(--bad)');
+  } else {
+    document.querySelectorAll('#opts .opt').forEach((el, i) => {
+      if (r.correct.includes(i)) el.classList.add('good'); else if (ans.includes(i)) el.classList.add('bad');
+      el.querySelector('input').disabled = true;
+    });
+  }
+  const cls = r.score >= 0.999 ? 'good' : r.score > 0 ? 'part' : 'bad';
+  const head = r.score >= 0.999 ? '✅ Правильно' : r.score > 0 ? `🟡 Частково (${Math.round(r.score * 100)}%)` : '❌ Неправильно';
+  const corrTxt = q.type === 'match' ? '<br>Правильно: ' + q.left.map((l, i) => `${esc(l)} → ${esc(q.right[r.correct[i]])}`).join('; ') : '';
+  $('#feedback').innerHTML = `<div class="fb ${cls}"><b>${head}.</b> ${esc(r.explanation)}${corrTxt}
+     ${r.quote ? `<blockquote>«${esc(r.quote)}»<br><span class="muted">${esc(r.source)}${r.grounded === false ? ' · ⚠ цитату не знайдено в матеріалі — перевірте' : ''}</span></blockquote>` : ''}</div>`;
+  $('#answer').classList.add('hidden'); $('#next').classList.remove('hidden');
+  $('#next').textContent = S.i + 1 < S.questions.length ? 'Далі →' : 'Завершити';
+  $('#score').textContent = `бал: ${S.got.toFixed(1)} / ${S.answered}`;
+};
+
+$('#next').onclick = () => { if (++S.i < S.questions.length) show(); else finish(); };
+
+$('#flag').onclick = async () => {
+  await api('/api/flag', {session:S.session, qid:S.questions[S.i].id, reason:'позначено користувачем'});
+  $('#flag').textContent = '🚩 позначено'; $('#flag').disabled = true;
+};
+
+async function finish() {
+  const r = await api('/api/finish', {session:S.session, minutes:Math.round((Date.now() - S.t0) / 600) / 100});
+  const pct = r.total ? Math.round(100 * r.score / r.total) : 0;
+  $('#summary').innerHTML = `<div class="big">${pct}%</div><div class="muted">${r.score} з ${r.total} балів</div>
+    <h3>За підтемами</h3><table><tr><th>Підтема</th><th>Результат</th></tr>
+    ${Object.entries(r.by_topic).sort((a, b) => a[1] - b[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${Math.round(v * 100)}%</td></tr>`).join('')}</table>
+    ${r.weak_topics.length ? `<p><b>Слабкі теми за всі сесії:</b> ${r.weak_topics.map(esc).join('; ')}. Наступний тест приділить їм більше уваги.</p>` : '<p>Слабких тем не виявлено 👍</p>'}
+    <h3>Прогрес з цього матеріалу</h3>${chart(r.progress)}
+    <div class="actions"><button class="btn" id="again">Новий тест</button></div>`;
+  setView('#summary');
+  $('#again').onclick = () => setView('#setup');
+}
+
+function chart(rows) {
+  if (rows.length < 2) return '<p class="muted">Графік з\'явиться після другої сесії.</p>';
+  const W = 760, H = 180, P = 30, n = rows.length;
+  const x = i => P + i * (W - 2 * P) / (n - 1), y = v => H - P - v * (H - 2 * P) / 100;
+  const pts = rows.map((r, i) => `${x(i)},${y(r.percent)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">
+    ${[0, 50, 100].map(v => `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e6eb"/><text x="2" y="${y(v) + 4}">${v}%</text>`).join('')}
+    <polyline points="${pts}" fill="none" stroke="#3559e0" stroke-width="2.5"/>
+    ${rows.map((r, i) => `<circle cx="${x(i)}" cy="${y(r.percent)}" r="4" fill="#3559e0"/><text x="${x(i) - 10}" y="${y(r.percent) - 9}">${Math.round(r.percent)}</text><text x="${x(i) - 14}" y="${H - 8}">#${i + 1}</text>`).join('')}
+  </svg>`;
+}
+
+async function showProgress() {
+  const r = await api('/api/progress');
+  const by = {};
+  r.sessions.forEach(s => (by[s.material] = by[s.material] || []).push(s));
+  $('#progress').innerHTML = '<h3 style="margin-top:0">Прогрес за матеріалами</h3>' + (Object.keys(by).length ? Object.entries(by).map(([m, rows]) =>
+    `<h4>${esc(m)} <span class="muted">· сесій: ${rows.length} · перша ${Math.round(rows[0].percent)}% → остання ${Math.round(rows.at(-1).percent)}%</span></h4>${chart(rows)}`).join('')
+    : '<p class="muted">Ще немає завершених сесій.</p>');
+}
+
+let trainView = '#setup';
+const setView = v => { ['#setup', '#quiz', '#summary', '#progress'].forEach(x => $(x).classList.add('hidden')); $(v).classList.remove('hidden'); if (v !== '#progress') trainView = v; };
+$('#tabTrain').onclick = () => { $('#tabTrain').classList.add('on'); $('#tabProg').classList.remove('on'); setView(trainView); };
+$('#tabProg').onclick = async () => { $('#tabProg').classList.add('on'); $('#tabTrain').classList.remove('on');
+  setView('#progress'); await showProgress(); };
+init();
+</script>
+</body>
+</html>
