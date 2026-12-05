@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Картки для повторення — локальна модель</title>
+<style>
+  :root { --bg: #f6f5f1; --card: #fff; --ink: #1d1d1b; --muted: #6b6a65; --accent: #2a6fdb; --ok: #1f8a4c; --warn: #b4560b; --err: #b3261e; --line: #e2e0d8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  textarea { width: 100%; min-height: 220px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; resize: vertical; background: #fff; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+  .row .hint { color: var(--muted); font-size: 14px; margin-left: auto; }
+  select, button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
+  button:disabled { opacity: .55; cursor: wait; }
+  #status { min-height: 24px; color: var(--muted); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error { background: #fdecea; color: var(--err); border: 1px solid #f5c2bd; padding: 10px 14px; border-radius: 10px; }
+  .cards { display: grid; gap: 12px; margin-top: 16px; }
+  .c { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .c .q { font-weight: 600; }
+  .c .a, .c .quote { display: none; margin-top: 8px; }
+  .c.open .a, .c.open .quote { display: block; }
+  .c .quote { color: var(--muted); font-size: 14px; border-left: 3px solid var(--line); padding-left: 10px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; margin-left: 6px; }
+  .badge.ok { background: #e3f4ea; color: var(--ok); }
+  .badge.warn { background: #fdf0e3; color: var(--warn); }
+  .c button { margin-top: 10px; font-size: 14px; padding: 4px 10px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Картки для повторення</h1>
+  <p class="sub">Вставте конспект лекції — локальна модель складе з нього картки «питання — відповідь» із цитатою з тексту. Усе працює на вашому комп'ютері, текст нікуди не відправляється.</p>
+
+  <textarea id="text" placeholder="Вставте сюди текст конспекту (від 200 до 4 500 символів)…"></textarea>
+  <div class="row">
+    <label>Карток: <select id="n"><option>4</option><option selected>6</option><option>8</option><option>10</option></select></label>
+    <button id="go" class="primary">Скласти картки</button>
+    <span class="hint" id="count">0 символів</span>
+  </div>
+  <div id="status"></div>
+  <div id="out" class="cards"></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const textEl = $("text"), go = $("go"), status = $("status"), out = $("out");
+
+textEl.addEventListener("input", () => {
+  const n = textEl.value.length;
+  $("count").textContent = n + " символів" + (n > 4500 ? " — буде використано лише перші 4 500" : "");
+});
+
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+function showError(msg) {
+  status.innerHTML = "";
+  out.innerHTML = '<div class="error">' + esc(msg) + "</div>";
+}
+
+function render(ev) {
+  const checked = ev.cards.filter(c => c.verified).length;
+  const n = ev.cards.length;
+  const word = (n % 10 === 1 && n % 100 !== 11) ? "картка" : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100)) ? "картки" : "карток";
+  status.textContent = `Готово: ${n} ${word} за ${ev.seconds} с (${ev.tokens} токенів, модель ${ev.model}). ` +
+    `Цитату знайдено в тексті для ${checked} з ${n}.` +
+    (n < ev.requested ? ` Модель склала менше, ніж ${ev.requested}: на більше різних питань матеріалу не вистачило.` : "") +
+    (ev.truncated ? ` Текст задовгий, тому обрізано до ${ev.max_chars} символів.` : "");
+  out.innerHTML = "";
+  ev.cards.forEach((c, i) => {
+    const el = document.createElement("div");
+    el.className = "c";
+    const badge = c.verified ? '<span class="badge ok">цитата є в тексті</span>' : '<span class="badge warn">цитату не знайдено — перевірте</span>';
+    el.innerHTML = `<div class="q">${i + 1}. ${esc(c.q)}</div>
+      <div class="a"><b>Відповідь:</b> ${esc(c.a)}</div>
+      <div class="quote">«${esc(c.quote || "—")}» ${badge}</div>
+      <button>Показати відповідь</button>`;
+    el.querySelector("button").onclick = (e) => {
+      el.classList.toggle("open");
+      e.target.textContent = el.classList.contains("open") ? "Сховати" : "Показати відповідь";
+    };
+    out.appendChild(el);
+  });
+}
+
+go.onclick = async () => {
+  const text = textEl.value.trim();
+  if (text.length < 200) { showError("Замало тексту: потрібно хоча б 200 символів конспекту."); return; }
+  go.disabled = true;
+  out.innerHTML = "";
+  status.innerHTML = '<span class="spinner"></span>Модель читає конспект…';
+  const controller = new AbortController();
+  const watchdog = setTimeout(() => controller.abort(), 200000);
+  try {
+    const resp = await fetch("/api/cards", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text, n: Number($("n").value)}), signal: controller.signal,
+    });
+    if (!resp.ok) throw new Error("Застосунок повернув помилку " + resp.status);
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = "", done = false;
+    while (!done) {
+      const chunk = await reader.read();
+      done = chunk.done;
+      buf += decoder.decode(chunk.value || new Uint8Array(), {stream: !done});
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+        if (!line) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === "progress") status.innerHTML = `<span class="spinner"></span>Модель пише картки… ${ev.tokens} токенів`;
+        else if (ev.type === "cards") render(ev);
+        else if (ev.type === "error") showError(ev.message);
+      }
+    }
+  } catch (e) {
+    if (e.name === "AbortError") showError("Немає відповіді понад 200 с. Спробуйте коротший текст або менше карток.");
+    else if (e instanceof TypeError) showError("Застосунок не відповідає. Перевірте, що вікно з «python app.py» ще відкрите.");
+    else showError(e.message);
+  } finally {
+    clearTimeout(watchdog);
+    go.disabled = false;
+  }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+section,model,setting,params,metric,value,time_s,notes
+3 mini-GPT,minigpt_v1,base_ctx64_L4_H4,2856000.0,best_val_loss,4.9585,244.1,best_iter=5750
+3 mini-GPT,minigpt_v2,ctx128,2864192.0,best_val_loss,4.8735,448.9,best_iter=5750
+3 mini-GPT,minigpt_v3,deeper_L6_H8,3251776.0,best_val_loss,4.8497,541.6,best_iter=5999
+5.2 zero-shot: моделі,mDeBERTa-v3-base-xnli-multilingual-nli-2mil7,This example is {}.,279000000.0,accuracy,0.95,2.73,f1_macro=0.949
+5.2 zero-shot: моделі,xlm-roberta-large-xnli,This example is {}.,560000000.0,accuracy,0.75,1.79,f1_macro=0.744
+5.2 zero-shot: моделі,multilingual-MiniLMv2-L6-mnli-xnli,This example is {}.,107000000.0,accuracy,0.65,0.57,f1_macro=0.579
+5.3 zero-shot: налаштування,mDeBERTa-v3-base-xnli-multilingual-nli-2mil7,базово: шаблон «This example is {}.»,,accuracy,0.95,2.694,"f1_macro=0.949, покриття=1.0"
+5.3 zero-shot: налаштування,mDeBERTa-v3-base-xnli-multilingual-nli-2mil7,шаблон «Ця новина про {}.»,,accuracy,0.8,3.149,"f1_macro=0.768, покриття=1.0"
+5.3 zero-shot: налаштування,mDeBERTa-v3-base-xnli-multilingual-nli-2mil7,шаблон «Тема цього тексту — {}.»,,accuracy,0.9,3.179,"f1_macro=0.889, покриття=1.0"
+5.3 zero-shot: налаштування,mDeBERTa-v3-base-xnli-multilingual-nli-2mil7,описові мітки замість одного слова,,accuracy,0.85,2.976,"f1_macro=0.843, покриття=1.0"
+5.3 zero-shot: налаштування,mDeBERTa-v3-base-xnli-multilingual-nli-2mil7,поріг впевненості 0.5,,accuracy,0.8,2.705,"f1_macro=0.844, покриття=0.85"
+5.3 zero-shot: налаштування,mDeBERTa-v3-base-xnli-multilingual-nli-2mil7,поріг впевненості 0.7,,accuracy,0.75,2.759,"f1_macro=0.791, покриття=0.8"
